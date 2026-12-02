@@ -1,6 +1,6 @@
 # Lab 6 – Dynamics in a commercial and entertainment complex
 
-**Dining tables limited throughput in the simulated Saturday rush.** With 12 tables, finished orders held 30.97% of all available counter-minutes during opening hours. Increasing seating to 24 tables reduced that share to 0.16%. Visitors then left sooner, released parking stalls sooner, and waited less outside, even though parking capacity stayed at 72 stalls. These estimates use illustrative demand and service times.
+A group arrives in one vehicle, shops and pays together, and occupies one table if it dines. In the baseline Saturday experiment, groups of four or five waited **1.27 minutes** for a table after ordering. Groups of one to three waited **0.66 minutes**. All 20 tables were simultaneously occupied for only 3.53% of the observation window. A shortage of tables of the right size can keep a counter blocked even while another table is free.
 
 ## Reproduce the experiment
 
@@ -11,107 +11,123 @@ python3 -B -m lab6 --days 60 --seed 2026
 python3 -B -m unittest -v lab6.test_model
 ```
 
-The simulator and the statistical analysis use the standard library. To regenerate the figure with Matplotlib installed, add `--plot lab6/scenario-comparison.png` to the first command. The full results table includes a confidence interval for every reported KPI. [Simulation code](model.py) · [Experiment code](__main__.py) · [Full results](results.md)
+The simulator and statistical analysis use the standard library. To regenerate the figure with Matplotlib installed, add `--plot lab6/scenario-comparison.png` to the first command. [Simulation code and baseline inputs](model.py) · [Experiment code](__main__.py) · [Full results](results.md)
 
-## Visitors, paths and capacity
+## Clock and demand
 
-One entity is one visitor arriving in one vehicle. An admitted visitor holds one parking stall from entry through payment at the exit. One diner occupies one whole table. A shop slot represents space for one active shopper. A counter or gate serves one visitor at a time. Interior queues and concourse walking have unrestricted capacity.
+The mall opens empty at 09:00. We observe occupancy until 23:00, a window of 840 minutes. Time-weighted measures stop then. The event calendar continues until every parked group leaves, so an exit after 23:00 contributes the group's full wait and sojourn.
+
+| Clock interval | Vehicle arrival rates per hour | Operating rule |
+| --- | --- | --- |
+| 09:00–12:00 | 20, 30, 40 in successive hours | Shops and food court accept groups. |
+| 12:00–18:00 | 35, 60, 90, 105, 75, 45 | The afternoon demand profile. |
+| 18:00–21:00 | 55, 80, 60 | Shops accept entry strictly before 21:00. |
+| 21:00–21:45 | 30 | New arrivals come for dinner. |
+| 21:45–22:00 | 8 | Two vehicles are expected over this quarter hour. |
+| 22:00–23:00 | 0 | New vehicle arrivals cease. Groups in the food queue can still order, dine and leave. |
+
+Arrivals follow a Poisson process with independent increments. The generator restarts its exponential clock at each rate boundary, including 21:45. The expected daily demand is **719.5 groups**, including 24.5 after 21:00. The morning and 18:00–21:00 rates and the cashier times below are illustrative inputs. They can be changed in the model.
+
+## Routes, resources and closing rules
+
+Each group size from one to five has probability 1/5. Every group uses one parking stall and joins a queue once per purchase, order or exit payment. Size determines its table class. Walking, browsing, checkout, preparation, dining and gate-payment times are sampled per group with the same distributions for every size.
 
 ```mermaid
 flowchart LR
-    Arrival[Vehicle arrives] --> Space{Free parking stall?}
-    Space -->|Yes| Park[Park]
-    Space -->|No| Room{Space in exterior queue?}
-    Room -->|Yes| Wait[Wait outside]
-    Room -->|No| Lost[Turned away]
-    Wait -->|Stall released| Park
-    Park --> Hub[Entrance concourse]
-    Hub --> Retail[Supermarket]
-    Hub --> A[Shop A]
-    Hub --> B[Shop B]
-    A <-->|Optional second shop| B
-    Hub --> Order[Order and prepare]
-    Retail --> Order
-    A --> Order
-    B --> Order
-    Retail --> Gate[Payment gates]
-    A --> Gate
-    B --> Gate
-    Order -->|Hold counter until seated| Tables[Dining tables]
-    Tables --> Gate
-    Gate --> Exit[Leave and release parking stall]
+    Car[Vehicle arrives] --> Lot{Stall free?}
+    Lot -->|Yes| Park[Park]
+    Lot -->|No| Outside{Room in exterior FIFO?}
+    Outside -->|Yes| Wait[Wait for stall]
+    Outside -->|No| Lost[Parking loss]
+    Wait -->|Stall before 22:00| Park
+    Wait -->|Still outside at 22:00| Closed[Closing loss]
+    Park --> Hub[Concourse]
+    Hub --> Shop[Supermarket or gallery shop]
+    Shop --> Till[Store checkout FIFO]
+    Till -->|Optional second gallery shop| Shop
+    Hub --> Order[Food ordering FIFO]
+    Till --> Order
+    Order -->|Group of 1–3 holds counter until seated| Small[Small table]
+    Order -->|Group of 4–5 holds counter until seated| Large[Large table]
+    Till --> Gate[Payment gate FIFO]
+    Small --> Gate
+    Large --> Gate
+    Gate --> Exit[Release stall and depart]
 ```
 
-The day starts empty at noon. Independent Poisson arrivals have constant rates within each clock hour. From noon to 18:00 the six rates are **35, 60, 90, 105, 75 and 45 visitors/hour**, giving 410 expected arrivals. The generator restarts the exponential arrival clock at each rate boundary. At 18:00 arrivals stop. Everyone already inside or in the exterior queue can finish.
+| Stage | Baseline | Duration in minutes or service rule |
+| --- | --- | --- |
+| Parking | 72 stalls, 12 exterior waiting places | A full lot sends vehicles to the exterior FIFO. A full exterior queue causes an immediate capacity loss. A parked group holds its stall through exit payment. |
+| Walking | Unrestricted | A triangular (1, 2, 5) walk precedes each store, ordering counter or gate visit. |
+| Supermarket | Unrestricted browsing, 3 cashiers | Browse for triangular (15, 25, 45) minutes, then join one shared checkout FIFO. One payment takes triangular (1, 3, 6) minutes. |
+| Gallery A and B | Unrestricted browsing, 1 cashier in each shop | Each visit has triangular (10, 18, 32) browsing and (1, 2, 4) checkout minutes. Each shop has its own queue. |
+| Food ordering | 4 counters, one FIFO | Preparation takes triangular (2, 4, 7) minutes. A finished order occupies its counter until a compatible table is available. |
+| Dining | 12 small tables for groups of 1–3, 8 large tables for groups of 4–5 | One entire table per group. Meals take triangular (14, 24, 37) minutes from seating. A freed table goes to the longest-waiting finished order in its class. |
+| Exit | 2 payment gates, one FIFO | Payment takes triangular (0.4, 0.8, 1.8) minutes. Gate **wait** ends when payment starts. |
 
-| Stage | Baseline capacity | Duration or operating rule |
-| --- | ---: | --- |
-| Parking and exterior | 72 stalls, 12 waiting vehicles | If all stalls are occupied, join the exterior FIFO. Leave immediately if it is also full. |
-| Concourse | Unrestricted | Walk before each store, counter or gate visit. Walking time is triangular (1, 2, 5) minutes. |
-| Supermarket | 20 shopping slots | Shopping time is triangular (15, 25, 45) minutes. |
-| Shops A and B | 12 slots each | Time at each shop is triangular (10, 18, 32) minutes. |
-| Food ordering | 4 counters | Preparation takes triangular (2, 4, 7) minutes. A finished order holds its counter until a table is available. |
-| Dining | 12 tables | The meal takes triangular (14, 24, 37) minutes. The longest-waiting finished order gets the next table. |
-| Exit and payment | 2 gates | Payment takes triangular (0.4, 0.8, 1.8) minutes. Completion releases the vehicle's parking stall. |
+Triangular parameters give minimum, mode and maximum. At a store door the clock decides admission. For example, a group that enters at 20:58 can browse, join the checkout queue at 21:03 and pay. A group reaching that door at 21:00 or later records one refused visit to that store. It may try the food court while the food queue is open or proceed to the gate.
 
-All triangular triples give minimum, mode and maximum. On entry, 40% of visitors choose the supermarket, 35% explore the gallery and 25% go directly to eat. A supermarket visitor has a 20% chance of dining afterward. An explorer chooses the first shop with equal probability and visits the other shop with probability 65%. The probability of dining is 20% after one shop and 50% after two. Each visitor ultimately joins the gate queue.
+At the food court, admission is decided **after the walk, at the ordering queue**. A group that joins at 21:59 can order after 22:00. A group that parks at 21:58 and walks for three minutes reaches a closed queue, then walks to the gate. At 22:00 all vehicles still waiting outside leave before any stall freed at that instant can admit them. No vehicles are generated after the cutoff.
 
-The simulator keeps an event calendar, occupied counts, FIFO queues and each visitor's position in their itinerary. A dining completion transfers a free table to the first blocked customer at that instant, releases that customer's counter, and allows the next order to start. This is *blocking after service*. Processing simultaneous internal events in insertion order and handling them before new external arrivals gives a reproducible tie rule. [Event and transfer logic](model.py)
+## Time-dependent dining choices
+
+| Decision | Off-peak probability of dining | 13:00–15:00 and 19:00–21:00 |
+| --- | ---: | ---: |
+| On parking, go directly to the food court | 15% | 40% |
+| After paying at the supermarket or first gallery shop | 10% | 35% |
+| After paying at the second gallery shop | 30% | 60% |
+
+The peak includes its start and ends at the stated end time. The simulator evaluates the probability when the group **parks or finishes checkout**. A shopper who arrives at 12:40 and pays at 13:10 uses the lunch probability. Conditional on going shopping first, the supermarket/gallery weights are 40:35. Each gallery shop is equally likely as the first stop. A gallery group continuing to shop after the first checkout has a 65% chance of planning the other shop.
+
+From 21:00, groups newly reaching a stall head for dinner. Groups already shopping can finish checkout and choose dinner using the off-peak probabilities until the food queue closes. A refused store entry triggers a dining decision based on the number of purchases already completed. A group with a closed destination can still use the payment gates at any hour. [Routing and event logic](model.py)
 
 ## What the KPIs measure
 
-| Metric | Observation and denominator |
-| --- | --- |
-| Sojourn | Elapsed minutes from first arrival outside to gate completion, averaged across completed visitors. This includes exterior waiting, walking, activity, dining and payment. |
-| Outside, ordering and table waits | Outside wait per admitted visitor. Pre-order queue time and post-order wait while holding a counter per diner. All three means include zero waits. |
-| Admission loss and throughput | Fraction of offered arrivals turned away and number of visits completed, including completions after closing. |
-| Resource utilization | For capacity $c$ and occupancy $b(t)$, $\int_0^T b(t)\,dt/(cT)$ with $T=360$ minutes. Each store, the lot, counters, tables and gates have a separate measure. Counter occupancy includes preparation and blocking. |
-| Parking and dining saturation | Fraction of opening time at full capacity, $\int_0^T \mathbf{1}\{b(t)=c\}\,dt/T$. A separate arrival measure records the fraction of offered vehicles finding parking full. An order-completion measure records the fraction of diners finding all tables occupied. |
-| Counter blocking | Integral of the number of finished orders holding counters during opening hours, divided by installed counter-minutes. It measures how much capacity seating takes away from order preparation. |
-
-Time-weighted metrics describe a uniformly chosen instant during opening hours. Visitor-based metrics follow the day's entire arrival cohort through its final departure. At baseline, parking was full for 40.29% of opening time, and 46.66% of arriving vehicles saw a full lot. The afternoon peak gives busy periods more weight in the arrival-based figure.
+- **Arrival outcomes.** Each arriving group is counted once among completed visits, parking losses or closing losses. A closing loss means closing prevented the group from completing any shopping or dining. The dinner-closing subset includes groups still outside at 22:00 and parked groups that missed the food queue and completed no purchase. A parked group that misses its only activity still pays at the gate and counts as a physical departure.
+- **Refused activities.** Each store reports the number of arrivals at its closed door and the percentage of that store's attempted entries. Food queue refusals use attempts at the counter. A group that paid in A and found B closed completed a visit and generated one B refusal. Stage refusal counts can overlap with an arrival outcome.
+- **Waits and sojourn.** Checkout waits are measured separately for the three stores. At a till, ordering counter or gate, waiting runs from queue entry to service start. Table wait runs from order completion until seating, overall and by table class. Means count every eligible group once and include zero waits. Exterior wait and arrival-to-exit sojourn cover all groups that parked.
+- **Occupancy and saturation.** Utilization is accumulated occupied resource-minutes divided by installed capacity × 840 minutes. Saturation is the fraction of these 840 minutes at full capacity. Tables have separate measures by class and a joint measure for the entire dining area. The fraction of completed orders blocked uses the availability of a *compatible* table at order completion. Blocked counter time is the integral of finished groups still at counters divided by installed counter-minutes.
 
 ## Capacity experiments
 
-Each alternative changes one baseline input. Parking expands from 72 to 108 stalls, ordering from 4 to 6 counters, or dining from 12 to 24 tables. Each of 60 independently generated days supplies the same arrivals, routes and individual durations to all four scenarios. Pairing the demand this way makes it possible to attribute within-day differences to capacity. Admission decisions can still change which visitors complete their visits.
+Each of 60 independent days is replayed under all four configurations. Arrival times, group sizes, potential service durations and routing draws are shared within a day. Different waits can change the time of a decision and thus the route followed. Each alternative changes one type of capacity.
 
-![Mean visit time, percentage turned away, and queue time before ordering for all four scenarios, with 95% intervals.](scenario-comparison.png)
+![Mean visit duration, unserved groups and queue time before ordering in the four paired scenarios.](scenario-comparison.png)
 
-| Change | Completed visitors/day | Change in total sojourn, minutes per completed visitor | Change in arrivals turned away, percentage points |
+| Capacity change | Completed groups/day | Paired change in arrival-to-exit minutes | Paired change in total losses, percentage points |
 | --- | ---: | ---: | ---: |
-| Baseline | 379.92 [375.65, 384.07] | Reference mean 60.59 [59.50, 61.60] | Reference loss 7.66% [6.59, 8.78] |
-| Add 36 parking stalls | 410.93 [406.55, 415.48] | +4.33 [3.52, 5.16] | −7.43 [−8.44, −6.44] |
-| Add 2 ordering counters | 380.47 [376.30, 384.55] | −0.26 [−0.50, −0.02] | −0.13 [−0.27, 0.01] |
-| Add 12 dining tables | 405.42 [401.70, 409.20] | −14.26 [−15.10, −13.32] | −6.13 [−6.99, −5.25] |
+| Baseline | 694.48 [689.50, 699.62] | Reference 52.46 [51.81, 53.15] | Reference 3.59% [2.96, 4.21] |
+| Parking from 72 to 108 | 717.97 [711.73, 724.15] | +0.56 [0.31, 0.83] | −3.21 [−3.76, −2.65] |
+| Ordering from 4 to 6 counters | 699.30 [694.45, 704.25] | −1.48 [−1.67, −1.32] | −0.66 [−0.79, −0.55] |
+| Dining from 20 to 24 tables (14 small, 10 large) | 703.33 [698.32, 708.42] | −2.63 [−2.96, −2.34] | −1.22 [−1.47, −0.98] |
 
-More parking gave the lowest rejection rate. The larger admitted population then reached the same food court, where the mean queue before ordering grew by 13.27 minutes per diner [11.48, 15.02]. More counters moved some waiting past order completion. Diners spent 3.51 fewer minutes waiting to order [3.21, 3.82] and 3.00 more minutes holding a counter for a table [2.94, 3.05]. The interval for the change in parking losses with extra counters includes zero.
+More parking admitted the most groups and increased the queue before ordering by 1.45 minutes per dining group [1.05, 1.89]. Extra counters reduced that queue by 4.03 minutes [3.71, 4.34] and increased the time a finished group held its counter by 1.03 minutes [0.95, 1.11]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 24.07% to 11.69%.
 
-Extra seating produced the largest reduction in visit time among the tested changes. The baseline 12 tables can finish about 28.8 meals/hour under continuous occupation, since a meal averages 25 minutes. The four counters can prepare about 55.4 orders/hour while unblocked. About 46.8% of offered visitors plan to dine. At the peak arrival rate this corresponds to about 49 eventual diners per hour of arrivals, with shopping and admission shifting the times they actually reach the counters. The capacity imbalance explains why seating freed counters and shortened the upstream queue. [All estimates and paired changes](results.md)
+At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.21** at A and **3.40** at B. The mean payment gate wait was **0.21 minutes**. An average of 24.30 groups/day were refused for parking capacity and 1.92 lost their entire visit to closing. Among the latter, 0.48 groups/day missed dinner at the 22:00 cutoff. [All 40 KPIs and paired changes](results.md)
 
-**Confidence intervals.** Each entry estimates a mean daily KPI. Each day has equal weight, including for daily proportions and mean waits. Brackets give pointwise 95% percentile bootstrap intervals from 2,000 resamples of whole days. Changes use the within-day scenario differences before resampling. A day with no eligible visitors has an undefined visitor-based mean, which the analysis omits for that metric. All reported experiment days had arrivals, completed visits and diners. The intervals quantify simulation sampling error under the chosen inputs. Field data would be needed to estimate uncertainty in the arrival rates, routes and durations themselves.
+Brackets give pointwise 95% percentile bootstrap intervals from 2,000 resamples of whole days. Each eligible day has equal weight. For comparisons, the analysis resamples the within-day change from baseline. A mean with no eligible groups is undefined. A constant sample produces a zero-width bootstrap interval, which can occur for a rare loss that never appears in the simulated days. The intervals quantify simulation variability under the stated inputs.
 
-## Model validation
+## Validation
 
-- A hand-worked example sends three diners to one counter and one table at minute zero. Each order takes one minute, each meal five, and payment one. Seating begins at minutes 1, 6 and 11. Departures occur at 7, 12 and 17. Over a ten-minute observation window the table is full for nine minutes, the counter is blocked for seven, and mean completed sojourn is 12 minutes. The regression test checks all three results.
-- An exterior-queue example checks loss, parking held through payment and departures after closing. A separate case checks an arrival exactly when a gate releases a stall. Another verifies FIFO table transfers when several finished orders occupy counters.
-- With more capacity at every station than there are visitors, the simulated mean sojourn agrees with the independent sum of planned walking, activity, meal and payment times. The arrival test compares 300 days of hourly counts with Poisson expectations, including hours with zero demand. The main experiment averaged 411.98 arrivals/day [407.17, 417.00], consistent with its input expectation of 410.
-- A one-stall benchmark admits Poisson arrivals directly to exponential payment and turns away arrivals who find the stall occupied. Its exact probability of being full at time $t$ from an empty start is $\lambda(1-e^{-(\lambda+\mu)t})/(\lambda+\mu)$. At $\lambda=0.4$ and $\mu=0.6$ per minute, the exact mean fraction full over one hour is 39.33%. A regression test compares 240 simulated hours to this transient two-state CTMC prediction using replication-level standard errors.
-- Each run checks occupancy bounds, that every blocked diner holds a counter, that all queues drain, and that offered arrivals equal departures plus losses. [Executable validation suite](test_model.py)
+- With three single-person groups, one counter, one *small* table, one-minute orders and five-minute meals, seating begins at minutes 1, 6 and 11. In the first ten minutes the small table is full for nine and the counter is blocked for seven. Another test mixes sizes and verifies that a small table freed at minute 6 can serve a compatible group while an earlier large group waits until minute 11.
+- Timestamp tests exercise store entry before and exactly at 21:00, post-closing checkout, the 13:00 and 19:00 routing decisions, meal admission immediately before and exactly at 22:00, a simultaneous stall release at 22:00, and a visit continuing past 23:00. Hand-worked cases check independent store cashiers, unweighted waits by group, and separate stage and vehicle outcomes.
+- The uncongested fixed-route case equals the sum of walk, browsing, checkout, meal and service durations. Arrival counts are checked against Poisson expectations including the short late-evening interval. A one-stall system with exponential arrivals and payments also agrees with the transient two-state CTMC benchmark from an empty start.
+- Each simulation checks resource capacity, that each blocked group holds a counter, that all queues drain, and that vehicle, store and order-to-table counts balance. [Executable validation suite](test_model.py)
 
 ## When a CTMC description works
 
-A time-homogeneous continuous-time Markov chain requires the current state to determine the distribution of the next state and the waiting time to that transition. Consider an idealization with constant Poisson arrivals of rate $\lambda$, independent exponential activity times of rate $\mu_i$ per active server, and immediate transfers. At each completion a visitor chooses the next station with fixed probabilities $p_{ij}$. An exponential walking stage can also be included explicitly. Any decision that depends on visitor class requires that class to appear in the state.
+A time-homogeneous continuous-time Markov chain requires the current state to determine the law of the next transition and its waiting time. Consider a constant Poisson vehicle arrival rate, independent exponential times for browsing, checkout, ordering, dining and payment, fixed routing probabilities, and instantaneous walking or explicitly modelled exponential travel stages. Group class and itinerary phase belong in the state whenever they change a future transition.
 
-A sufficient discrete state records the external queue, parking occupancy, queues and active services at each station, occupied tables, and the number of counters blocked after preparation. With multiple classes and FIFO service, the ordered class labels of queues and blocked customers may matter as well. Parking is a resource held across stages, so the number of occupied stalls equals the number of admitted visitors still in the system. Feasible states satisfy this constraint.
+A sufficient state records free and occupied stalls, the exterior queue, browsing groups, active service at each station, occupied small and large tables, and blocked counters by required table class. FIFO queue order matters when the class of the next group affects seating or routing. Parking remains held throughout the visit, constraining which combinations of station occupancies are feasible.
 
-For example, if $a_i$ identical shoppers are active at store $i$, the transition completing a shopping visit and routing to $j$ has rate $a_i\mu_i p_{ij}$. With $a_f$ orders in preparation, orders finish at rate $a_f\mu_f$. If all tables are occupied, the transition converts a preparing counter into a blocked one. For $d$ occupied tables, meals finish at rate $d\mu_d$. With a blocked diner present, that transition immediately refills the table, releases a counter and can start the next order. Gate completion similarly releases a stall and can admit the head of the exterior queue. Arrivals occur at rate $\lambda$. A lost arrival leaves the occupancy state unchanged and can be counted separately. These rules define off-diagonal transition rates, with each diagonal equal to the negative sum of the outgoing rates.
+For example, with $a$ active cashiers, individual exponential rate $\mu$ and routing probability $p_j$, checkout completions going to station $j$ have rate $a\mu p_j$. With $a_f$ counters preparing food, orders finish at rate $a_f\mu_f$. If the finishing group's table class is full, its counter becomes blocked. A class with $d$ occupied tables completes meals at rate $d\mu_d$. A meal completion can seat the oldest compatible blocked group and release its counter in the same transition. A gate completion can release a stall and admit a waiting car. Off-diagonal transition rates follow from these rules and each diagonal is the negative sum of the outgoing rates.
 
-The full-table rule **can be Markovian**. Keeping only the number of occupied counters loses essential state. Four occupied counters might be preparing four orders, or all four might be holding finished orders. The next preparation-completion rate differs in those two cases. Recording active and blocked counters resolves that ambiguity under exponential clocks. Blocking, simultaneous table transfers and holding parking across stations also couple the resources, so the usual independent-node Jackson network formulas do not apply.
+**Blocking can be Markovian** when the state records which counters are preparing and which are blocked, together with the required table classes. Four occupied counters can have a preparation-completion rate anywhere from zero to $4\mu_f$. A count of occupied counters alone loses that information. Holding a stall across stages and holding a counter until seating also couple the stations, invalidating classical independent-node Jackson network formulas.
 
-The simulated afternoon departs from the homogeneous CTMC idealization in three ways.
+Three features of this Saturday model require additional information.
 
-1. **Elapsed activity time.** For duration $S$ with survival function $\bar F$, the chance of another $s$ minutes given elapsed age $a$ is $\bar F(a+s)/\bar F(a)$. A triangular meal near its upper limit has a different residual duration from a meal just begun. Identical occupancy counts therefore conceal different next-event distributions. Ages or scheduled completion times restore the missing information, yielding a model with continuous state. Discrete phase-type stages could approximate these durations in a larger CTMC.
-2. **Visit history.** A gallery shopper finishing a second shop has a different probability of dining from a shopper leaving after one. A single gallery count loses that distinction. A finite itinerary phase or class label can encode this particular history in an enlarged chain. Elapsed visit time or a continuous personal time budget would require still more state.
-3. **Clock time.** At the same occupancy, the next arrival is more likely in a short interval during the 105/hour peak than during the 35/hour opening hour. With otherwise Markovian assumptions one can use a time-inhomogeneous generator $Q(t)$ and solve transient equations across hourly boundaries. A stationary equilibrium calculation would miss the buildup and drain of this finite afternoon.
+1. For a service duration $S$ of age $a$, the chance of another $s$ minutes is $P(S>a+s)/P(S>a)$. This depends on age for the model's triangular durations. An occupancy-only chain loses the remaining service times. Continuous ages or a larger, approximate phase-type model can represent them.
+2. A group finishing its second shop has a different dining probability from one finishing its first. Queue composition also matters because small and large groups cannot exchange tables. Finite route and group classes can encode this history under otherwise memoryless assumptions.
+3. Arrival intensity, food choices and admission rules change with the clock. Under exponential durations a time-inhomogeneous generator could describe the stochastic intervals, with scheduled boundary updates at closing. A single stationary distribution would miss the lunchtime queue, evening demand and the final drain.
 
-Discrete-event simulation keeps the clock, remaining itinerary and individual completion events directly. It supports the blocking discipline and transient measurements without enumerating a state space of queue orders, route phases and residual times. The experiment assumes an empty mall at noon, one shopper per car, a whole table per diner, fixed itineraries and no abandonment after joining a queue. Group arrivals, table sharing, impatience and visitors changing plans when they see a long line could change the size or location of the bottleneck.
+Discrete-event simulation retains the actual clock, route history and scheduled completion times. Its conclusions depend on illustrative arrival rates, uniform group sizes, the absence of table sharing, and the assumed group-independent service times. Field observations of group composition and checkout duration would allow these inputs to be calibrated.

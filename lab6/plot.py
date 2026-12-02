@@ -5,9 +5,9 @@ from matplotlib.figure import Figure
 
 def plot_comparison(estimates, path, days):
     panels = [
-        ("sojourn_min", "Total visit time", "Minutes per visitor"),
-        ("loss_pct", "Visitors turned away", "Percent of arrivals"),
-        ("order_wait_min", "Queue before ordering", "Minutes per diner"),
+        ("sojourn_min", "Arrival to exit", "Minutes per parked group"),
+        ("loss_pct", "Unserved groups", "Percent of arrivals"),
+        ("order_wait_min", "Queue before ordering", "Minutes per dining group"),
     ]
     fig = Figure(figsize=(10.3, 3.2))
     axes = fig.subplots(1, 3, sharey=True)

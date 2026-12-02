@@ -1,1 +1,1 @@
-"""Discrete-event model of a Saturday afternoon at a shopping mall."""
+"""Discrete-event model of a Saturday at a shopping mall."""

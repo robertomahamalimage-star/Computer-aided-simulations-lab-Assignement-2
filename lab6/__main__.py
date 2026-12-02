@@ -7,7 +7,7 @@ from pathlib import Path
 from random import Random
 from statistics import fmean, quantiles
 
-from .model import HOURLY_RATES, Capacities, Metrics, generate_day, simulate
+from .model import STORES, Capacities, Metrics, generate_day, simulate
 
 
 BASE = Capacities()
@@ -15,34 +15,51 @@ SCENARIOS = {
     "Baseline": BASE,
     "More parking": replace(BASE, parking=108),
     "More counters": replace(BASE, order=6),
-    "More tables": replace(BASE, tables=24),
+    "More tables": replace(BASE, small_tables=14, large_tables=10),
 }
 METRICS = {
-    "arrivals": "Offered arrivals per day",
-    "departures": "Completed visits per day",
-    "loss_pct": "Turned away (% of arrivals)",
-    "sojourn_min": "Total sojourn (min/visitor)",
-    "outside_wait_min": "Exterior wait (min/visitor)",
-    "order_wait_min": "Queue before ordering (min/diner)",
-    "table_wait_min": "Holding a counter after ordering (min/diner)",
-    "parking_full_pct": "Parking full (% of open time)",
+    "arrivals": "Arriving groups/day",
+    "departures": "Groups leaving through payment gates/day",
+    "completed": "Groups completing a visit/day",
+    "parking_losses": "Groups lost to full parking and exterior queue/day",
+    "closure_losses": "Arrivals lost to closing without completing any activity/day",
+    "dinner_closure_losses": "Of closing losses, groups missing dinner at 22:00/day",
+    "exterior_closure_losses": "Of closing losses, groups still outside at 22:00/day",
+    "parking_loss_pct": "Parking losses (% of arrivals)",
+    "closure_loss_pct": "Closing losses (% of arrivals)",
+    "loss_pct": "Total losses (% of arrivals)",
+    "sojourn_min": "Arrival to exit (min/parked group)",
+    "outside_wait_min": "Exterior wait (min/parked group)",
+    "gate_wait_min": "Payment gate queue (min/parked group)",
+    "order_wait_min": "Queue before ordering (min/dining group)",
+    "table_wait_min": "Holding a counter for a table (min/dining group)",
+    "small_tables_wait_min": "Holding a counter for a small table (min/group of 1–3)",
+    "large_tables_wait_min": "Holding a counter for a large table (min/group of 4–5)",
+    "parking_full_pct": "Parking full (% of observation time)",
     "lot_full_on_arrival_pct": "Find parking full (% of arrivals)",
-    "tables_full_pct": "Tables full (% of open time)",
-    "orders_blocked_pct": "Find tables full (% of completed orders)",
-    "counter_blocked_pct": "Blocked counter time (% of installed counter-minutes)",
+    "tables_full_pct": "Both table classes full (% of observation time)",
+    "small_tables_full_pct": "Small tables full (% of observation time)",
+    "large_tables_full_pct": "Large tables full (% of observation time)",
+    "orders_blocked_pct": "Find compatible tables full (% of completed orders)",
+    "food_refusals": "Groups reaching a closed food queue/day",
+    "food_refusal_pct": "Food queue refusals (% of attempts at the counter)",
+    "counter_blocked_pct": "Blocked counters (% of installed counter-minutes)",
     "parking_util_pct": "Parking utilization (%)",
-    "retail_util_pct": "Supermarket utilization (%)",
-    "shop_a_util_pct": "Shop A utilization (%)",
-    "shop_b_util_pct": "Shop B utilization (%)",
     "order_util_pct": "Counter utilization, including blocking (%)",
     "tables_util_pct": "Table utilization (%)",
-    "gate_util_pct": "Payment gate utilization (%)",
+    "small_tables_util_pct": "Small table utilization (%)",
+    "large_tables_util_pct": "Large table utilization (%)",
 }
+for store, label in zip(STORES, ("Supermarket", "Shop A", "Shop B"), strict=True):
+    METRICS[f"{store}_wait_min"] = f"{label} checkout queue (min/paying group)"
+    METRICS[f"{store}_refusals"] = f"{label} visits refused at closing/day"
+    METRICS[f"{store}_refusal_pct"] = f"{label} closing refusals (% of attempted entries)"
+
 CONTRASTS = {
-    "loss_pct": "Turned away (percentage points)",
-    "sojourn_min": "Total sojourn (min/visitor)",
-    "order_wait_min": "Queue before ordering (min/diner)",
-    "table_wait_min": "Holding a counter after ordering (min/diner)",
+    "loss_pct": "Total losses (percentage points)",
+    "sojourn_min": "Arrival to exit (min/parked group)",
+    "order_wait_min": "Queue before ordering (min/dining group)",
+    "table_wait_min": "Holding a counter for a table (min/dining group)",
     "counter_blocked_pct": "Blocked counter time (percentage points)",
 }
 BOOTSTRAPS = 2000
@@ -56,7 +73,7 @@ def run_scenarios(days: int, seed: int) -> dict[str, list[Metrics]]:
     for _ in range(days):
         plans = generate_day(Random(day_seeds.getrandbits(128)))
         for name, capacity in SCENARIOS.items():
-            results[name].append(simulate(plans, capacity, 60 * len(HOURLY_RATES)))
+            results[name].append(simulate(plans, capacity))
     return results
 
 
@@ -131,7 +148,7 @@ def main():
     print_table(results, rows)
 
     print("\n## Paired change from baseline\n")
-    print("Each change uses the same day's visitors in both configurations.\n")
+    print("Each change uses the same arriving groups and random draws in both configurations.\n")
     alternatives = [name for name in results if name != "Baseline"]
     rows = []
     for metric, label in CONTRASTS.items():
