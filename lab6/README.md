@@ -90,9 +90,9 @@ From 21:00, groups newly reaching a stall head for dinner. Groups already shoppi
 
 ## Capacity experiments
 
-Each of 60 independent days is replayed under all four configurations. Arrival times, group sizes, potential service durations and routing draws are shared within a day. Different waits can change the time of a decision and thus the route followed. Each alternative changes one type of capacity.
+Each of 60 independent days is replayed under all five configurations. Arrival times, group sizes, potential service durations and routing draws are shared within a day. Different waits can change the time of a decision and thus the route followed. Each alternative changes one type of capacity.
 
-![Mean visit duration, unserved groups and queue time before ordering in the four paired scenarios.](scenario-comparison.png)
+![Mean visit duration, unserved groups and queue time before ordering in the five paired scenarios.](scenario-comparison.png)
 
 | Capacity change | Completed groups/day | Paired change in arrival-to-exit minutes | Paired change in total losses, percentage points |
 | --- | ---: | ---: | ---: |
@@ -100,10 +100,13 @@ Each of 60 independent days is replayed under all four configurations. Arrival t
 | Parking from 72 to 108 | 717.97 [711.73, 724.15] | +0.56 [0.31, 0.83] | −3.21 [−3.76, −2.65] |
 | Ordering from 4 to 6 counters | 699.30 [694.45, 704.25] | −1.48 [−1.67, −1.32] | −0.66 [−0.79, −0.55] |
 | Dining from 20 to 24 tables (14 small, 10 large) | 703.33 [698.32, 708.42] | −2.63 [−2.96, −2.34] | −1.22 [−1.47, −0.98] |
+| Gallery checkouts from 1 to 2 per shop | 697.38 [692.42, 702.65] | −1.78 [−2.06, −1.52] | −0.40 [−0.55, −0.27] |
 
 More parking admitted the most groups and increased the queue before ordering by 1.45 minutes per dining group [1.05, 1.89]. Extra counters reduced that queue by 4.03 minutes [3.71, 4.34] and increased the time a finished group held its counter by 1.03 minutes [0.95, 1.11]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 24.07% to 11.69%.
 
-At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.21** at A and **3.40** at B. The mean payment gate wait was **0.21 minutes**. An average of 24.30 groups/day were refused for parking capacity and 1.92 lost their entire visit to closing. Among the latter, 0.48 groups/day missed dinner at the 22:00 cutoff. [All 40 KPIs and paired changes](results.md)
+The **More gallery checkouts** scenario uses three supermarket cashiers, two in shop A and two in shop B. At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.21** at A and **3.40** at B. With the extra gallery cashiers, the corresponding means were **0.35**, **0.19** and **0.19**. The paired reductions at A and B were 3.02 minutes [2.71, 3.36] and 3.20 minutes [2.73, 3.71].
+
+The baseline mean payment gate wait was **0.21 minutes**. An average of 24.30 groups/day were refused for parking capacity and 1.92 lost their entire visit to closing. Among the latter, 0.48 groups/day missed dinner at the 22:00 cutoff. [All 40 KPIs and paired changes](results.md)
 
 Brackets give pointwise 95% percentile bootstrap intervals from 2,000 resamples of whole days. Each eligible day has equal weight. For comparisons, the analysis resamples the within-day change from baseline. A mean with no eligible groups is undefined. A constant sample produces a zero-width bootstrap interval, which can occur for a rare loss that never appears in the simulated days. The intervals quantify simulation variability under the stated inputs.
 

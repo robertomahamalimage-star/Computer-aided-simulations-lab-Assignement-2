@@ -16,6 +16,7 @@ SCENARIOS = {
     "More parking": replace(BASE, parking=108),
     "More counters": replace(BASE, order=6),
     "More tables": replace(BASE, small_tables=14, large_tables=10),
+    "More gallery checkouts": replace(BASE, shop_a=2, shop_b=2),
 }
 METRICS = {
     "arrivals": "Arriving groups/day",
@@ -61,6 +62,8 @@ CONTRASTS = {
     "order_wait_min": "Queue before ordering (min/dining group)",
     "table_wait_min": "Holding a counter for a table (min/dining group)",
     "counter_blocked_pct": "Blocked counter time (percentage points)",
+    "shop_a_wait_min": METRICS["shop_a_wait_min"],
+    "shop_b_wait_min": METRICS["shop_b_wait_min"],
 }
 BOOTSTRAPS = 2000
 
