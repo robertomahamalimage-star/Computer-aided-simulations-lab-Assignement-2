@@ -139,7 +139,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--days", type=int, default=60, help="independent simulated days per scenario")
     parser.add_argument("--seed", type=int, default=2026, help="master seed for visitor demand")
-    parser.add_argument("--plot", type=Path, help="also save a scenario comparison figure (requires Matplotlib)")
+    plots = parser.add_mutually_exclusive_group()
+    plots.add_argument("--plot", type=Path, help="also save a scenario comparison figure (requires Matplotlib)")
+    plots.add_argument("--plot-dir", type=Path, metavar="DIR",
+                       help="save all three report figures in DIR (requires Matplotlib)")
     args = parser.parse_args()
     if args.days < 2:
         parser.error("use at least two days to estimate confidence intervals")
@@ -167,10 +170,16 @@ def main():
         rows.append([label, *cells])
     print_table(alternatives, rows)
 
-    if args.plot:
-        from .plot import plot_comparison
+    if args.plot or args.plot_dir:
+        from .plot import plot_arrival_rates, plot_comparison, plot_food_court_blocking
 
-        plot_comparison(estimates, args.plot, args.days)
+        comparison_path = args.plot
+        if args.plot_dir:
+            args.plot_dir.mkdir(parents=True, exist_ok=True)
+            plot_arrival_rates(args.plot_dir / "arrival-rates.png")
+            plot_food_court_blocking(estimates, args.plot_dir / "food-court-blocking.png", args.days)
+            comparison_path = args.plot_dir / "scenario-comparison.png"
+        plot_comparison(estimates, comparison_path, args.days)
 
 
 if __name__ == "__main__":

@@ -19,6 +19,10 @@ The mall opens empty at 09:00. One group of one to five people arrives in one ve
 
 New arrivals from 21:00 come for dinner. Arrival intensity is 30 vehicles/hour until 21:45 and 12/hour from 21:45 until 22:00, giving an expected three vehicles in the final 15 minutes. The time at the **food queue** determines admission. A group arriving there at 21:59 can order after 22:00. A vehicle parked at 21:58 whose group walks for three minutes misses the queue and leaves via the gate. Every group still outside waiting for a stall at 22:00 leaves as a closing loss. External arrivals end at that instant. Occupancy measurements end at 23:00, and individual visits are followed through departure.
 
+![Configured vehicle arrival rates from 09:00 to 23:00, with an enlarged view of the evening steps from 30 to 12 to zero vehicles per hour.](lab6/arrival-rates.png)
+
+The arrival schedule peaks at 105 vehicles/hour from 15:00 to 16:00. Each step gives the Poisson rate used to generate arrivals during that interval.
+
 **Compatible seating and counter blocking.** Groups of 1–3 require a small table and groups of 4–5 require a large table. In a hand-worked test, a large group finishes ordering at minute 3 and a small group at minute 4. A small table freed at minute 6 seats the waiting small group. The large group retains its counter until a large table becomes free at minute 11. Each seating event releases the corresponding counter and can start the next order immediately. [Regression tests](lab6/test_model.py)
 
 ## II. Scenario results and interpretation
@@ -45,6 +49,10 @@ The experiment replays 60 independently generated days under five configurations
 
 **More tables.** Adding two tables of each size reduced blocked counter time from 9.07% to 3.14% of installed counter-minutes. Mean arrival-to-exit time fell by 2.62 minutes [2.32, 2.93], the largest reduction of the four capacity changes.
 
+![Percentage of completed orders waiting for a compatible table and percentage of counter time held by these groups in all five scenarios, with 95% confidence intervals.](lab6/food-court-blocking.png)
+
+With six ordering counters, 34.36% of completed orders had to wait for a compatible table, compared with 23.92% at baseline and 11.67% with four extra tables. The right panel shows how much counter time those waits consumed during the 09:00–23:00 observation window.
+
 **More gallery checkouts.** Staffing two checkouts at each gallery shop and three at the supermarket brought the mean checkout wait to about 11 seconds per paying group in both A and B. Across all parked groups, the mean visit shortened by 1.79 minutes [1.53, 2.06]. The pre-order queue changed by −0.11 minutes per dining group [−0.34, 0.11], an interval that includes zero.
 
 The model uses illustrative demand and cashier durations. The intervals describe variation between simulated Saturdays under those assumptions. [Scenario KPIs and paired changes](lab6/results.md) · [Scenario comparison figure](lab6/scenario-comparison.png)
@@ -55,3 +63,5 @@ From the repository root, reproduce the estimates and run the mall validation te
 python3 -B -m lab6 --days 60 --seed 2026
 python3 -B -m unittest -v lab6.test_model
 ```
+
+With Matplotlib installed, add `--plot-dir lab6` to the experiment command to regenerate the figures.

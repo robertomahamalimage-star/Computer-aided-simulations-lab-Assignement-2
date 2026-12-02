@@ -11,7 +11,7 @@ python3 -B -m lab6 --days 60 --seed 2026
 python3 -B -m unittest -v lab6.test_model
 ```
 
-The simulator and statistical analysis use the standard library. To regenerate the figure with Matplotlib installed, add `--plot lab6/scenario-comparison.png` to the first command. [Simulation code and baseline inputs](model.py) · [Experiment code](__main__.py) · [Full results](results.md)
+The simulator and statistical analysis use the standard library. To regenerate all three figures with Matplotlib installed, add `--plot-dir lab6` to the first command. [Simulation code and baseline inputs](model.py) · [Experiment code](__main__.py) · [Full results](results.md)
 
 ## Clock and demand
 
@@ -26,7 +26,7 @@ The mall opens empty at 09:00. We observe occupancy until 23:00, a window of 840
 | 21:45–22:00 | 12 | On average, three vehicles arrive for dinner in this interval. |
 | 22:00–23:00 | 0 | New vehicle arrivals cease. Groups in the food queue can still order, dine and leave. |
 
-Arrivals follow a Poisson process with independent increments. The generator restarts its exponential clock at each rate boundary, including 21:45. The expected daily demand is **720.5 groups**, including 25.5 from 21:00 to 22:00. The morning and 18:00–21:00 rates and the cashier times below are illustrative inputs. They can be changed in the model.
+Arrivals follow a Poisson process with independent increments. The generator restarts its exponential clock at each rate boundary, including 21:45. The expected daily demand is **720.5 groups**, including 25.5 from 21:00 to 22:00. The morning and 18:00–21:00 rates and the cashier times below are illustrative inputs. They can be changed in the model. [Vehicle arrival schedule with evening detail](arrival-rates.png)
 
 ## Routes, resources and closing rules
 
@@ -102,7 +102,7 @@ Each of 60 independent days is replayed under all five configurations. Arrival t
 | Dining from 20 to 24 tables (14 small, 10 large) | 704.50 [699.47, 709.63] | −2.62 [−2.93, −2.32] | −1.21 [−1.47, −0.98] |
 | Gallery checkouts from 1 to 2 per shop | 698.65 [693.80, 703.88] | −1.79 [−2.06, −1.53] | −0.41 [−0.56, −0.27] |
 
-More parking admitted the most groups and increased the queue before ordering by 1.50 minutes per dining group [1.09, 1.94]. Extra counters reduced that queue by 4.01 minutes [3.69, 4.32] and increased the time a finished group held its counter by 1.02 minutes [0.94, 1.10]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 23.92% to 11.67%.
+More parking admitted the most groups and increased the queue before ordering by 1.50 minutes per dining group [1.09, 1.94]. Extra counters reduced that queue by 4.01 minutes [3.69, 4.32] and increased the time a finished group held its counter by 1.02 minutes [0.94, 1.10]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 23.92% to 11.67%. [Food court blocking across the five scenarios](food-court-blocking.png)
 
 The **More gallery checkouts** scenario uses three supermarket cashiers, two in shop A and two in shop B. At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.23** at A and **3.43** at B. With the extra gallery cashiers, the corresponding means were **0.36**, **0.19** and **0.19**. The paired reductions at A and B were 3.04 minutes [2.71, 3.37] and 3.24 minutes [2.75, 3.76].
 
