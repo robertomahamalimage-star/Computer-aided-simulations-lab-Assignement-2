@@ -80,6 +80,13 @@ def run_scenarios(days: int, seed: int) -> dict[str, list[Metrics]]:
     return results
 
 
+def reported_metrics(results: dict[str, list[Metrics]]) -> dict[str, str]:
+    metrics = METRICS.copy()
+    if all(day["exterior_closure_losses"] == 0 for days in results.values() for day in days):
+        del metrics["exterior_closure_losses"]
+    return metrics
+
+
 @dataclass(frozen=True)
 class Estimate:
     mean: float | None
@@ -140,13 +147,14 @@ def main():
     print("# Mall scenario results\n")
     print(f"{args.days} independent days per scenario, demand seed {args.seed}. "
           f"Cells show the mean [95% day-bootstrap interval] with {BOOTSTRAPS:,} resamples.\n")
+    metrics = reported_metrics(results)
     estimates = {
         metric: {name: mean_ci(day[metric] for day in days) for name, days in results.items()}
-        for metric in METRICS
+        for metric in metrics
     }
     rows = [
         [label, *(estimate.display() for estimate in estimates[metric].values())]
-        for metric, label in METRICS.items()
+        for metric, label in metrics.items()
     ]
     print_table(results, rows)
 

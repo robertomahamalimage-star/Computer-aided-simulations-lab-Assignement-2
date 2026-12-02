@@ -1,6 +1,6 @@
 # Lab 6 – Dynamics in a commercial and entertainment complex
 
-A group arrives in one vehicle, shops and pays together, and occupies one table if it dines. In the baseline Saturday experiment, groups of four or five waited **1.27 minutes** for a table after ordering. Groups of one to three waited **0.66 minutes**. All 20 tables were simultaneously occupied for only 3.53% of the observation window. A shortage of tables of the right size can keep a counter blocked even while another table is free.
+A group arrives in one vehicle, shops and pays together, and occupies one table if it dines. In the baseline Saturday experiment, groups of four or five waited **1.26 minutes** for a table after ordering. Groups of one to three waited **0.66 minutes**. All 20 tables were simultaneously occupied for 3.61% of the observation window. A shortage of tables of the right size can keep a counter blocked even while another table is free.
 
 ## Reproduce the experiment
 
@@ -23,10 +23,10 @@ The mall opens empty at 09:00. We observe occupancy until 23:00, a window of 840
 | 12:00–18:00 | 35, 60, 90, 105, 75, 45 | The afternoon demand profile. |
 | 18:00–21:00 | 55, 80, 60 | Shops accept entry strictly before 21:00. |
 | 21:00–21:45 | 30 | New arrivals come for dinner. |
-| 21:45–22:00 | 8 | Two vehicles are expected over this quarter hour. |
+| 21:45–22:00 | 12 | On average, three vehicles arrive for dinner in this interval. |
 | 22:00–23:00 | 0 | New vehicle arrivals cease. Groups in the food queue can still order, dine and leave. |
 
-Arrivals follow a Poisson process with independent increments. The generator restarts its exponential clock at each rate boundary, including 21:45. The expected daily demand is **719.5 groups**, including 24.5 after 21:00. The morning and 18:00–21:00 rates and the cashier times below are illustrative inputs. They can be changed in the model.
+Arrivals follow a Poisson process with independent increments. The generator restarts its exponential clock at each rate boundary, including 21:45. The expected daily demand is **720.5 groups**, including 25.5 from 21:00 to 22:00. The morning and 18:00–21:00 rates and the cashier times below are illustrative inputs. They can be changed in the model.
 
 ## Routes, resources and closing rules
 
@@ -96,17 +96,17 @@ Each of 60 independent days is replayed under all five configurations. Arrival t
 
 | Capacity change | Completed groups/day | Paired change in arrival-to-exit minutes | Paired change in total losses, percentage points |
 | --- | ---: | ---: | ---: |
-| Baseline | 694.48 [689.50, 699.62] | Reference 52.46 [51.81, 53.15] | Reference 3.59% [2.96, 4.21] |
-| Parking from 72 to 108 | 717.97 [711.73, 724.15] | +0.56 [0.31, 0.83] | −3.21 [−3.76, −2.65] |
-| Ordering from 4 to 6 counters | 699.30 [694.45, 704.25] | −1.48 [−1.67, −1.32] | −0.66 [−0.79, −0.55] |
-| Dining from 20 to 24 tables (14 small, 10 large) | 703.33 [698.32, 708.42] | −2.63 [−2.96, −2.34] | −1.22 [−1.47, −0.98] |
-| Gallery checkouts from 1 to 2 per shop | 697.38 [692.42, 702.65] | −1.78 [−2.06, −1.52] | −0.40 [−0.55, −0.27] |
+| Baseline | 695.67 [690.63, 700.85] | Reference 52.44 [51.79, 53.10] | Reference 3.55% [2.94, 4.16] |
+| Parking from 72 to 108 | 719.12 [712.92, 725.37] | +0.59 [0.34, 0.85] | −3.20 [−3.75, −2.65] |
+| Ordering from 4 to 6 counters | 700.48 [695.53, 705.55] | −1.48 [−1.64, −1.32] | −0.66 [−0.78, −0.55] |
+| Dining from 20 to 24 tables (14 small, 10 large) | 704.50 [699.47, 709.63] | −2.62 [−2.93, −2.32] | −1.21 [−1.47, −0.98] |
+| Gallery checkouts from 1 to 2 per shop | 698.65 [693.80, 703.88] | −1.79 [−2.06, −1.53] | −0.41 [−0.56, −0.27] |
 
-More parking admitted the most groups and increased the queue before ordering by 1.45 minutes per dining group [1.05, 1.89]. Extra counters reduced that queue by 4.03 minutes [3.71, 4.34] and increased the time a finished group held its counter by 1.03 minutes [0.95, 1.11]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 24.07% to 11.69%.
+More parking admitted the most groups and increased the queue before ordering by 1.50 minutes per dining group [1.09, 1.94]. Extra counters reduced that queue by 4.01 minutes [3.69, 4.32] and increased the time a finished group held its counter by 1.02 minutes [0.94, 1.10]. Adding two tables of each size produced the shortest mean visit. The fraction of completed orders finding their own class full fell from 23.92% to 11.67%.
 
-The **More gallery checkouts** scenario uses three supermarket cashiers, two in shop A and two in shop B. At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.21** at A and **3.40** at B. With the extra gallery cashiers, the corresponding means were **0.35**, **0.19** and **0.19**. The paired reductions at A and B were 3.02 minutes [2.71, 3.36] and 3.20 minutes [2.73, 3.71].
+The **More gallery checkouts** scenario uses three supermarket cashiers, two in shop A and two in shop B. At baseline, checkout waits in minutes per paying group were **0.34** at the supermarket, **3.23** at A and **3.43** at B. With the extra gallery cashiers, the corresponding means were **0.36**, **0.19** and **0.19**. The paired reductions at A and B were 3.04 minutes [2.71, 3.37] and 3.24 minutes [2.75, 3.76].
 
-The baseline mean payment gate wait was **0.21 minutes**. An average of 24.30 groups/day were refused for parking capacity and 1.92 lost their entire visit to closing. Among the latter, 0.48 groups/day missed dinner at the 22:00 cutoff. [All 40 KPIs and paired changes](results.md)
+The baseline mean payment gate wait was **0.21 minutes**. An average of 24.27 groups/day were refused for parking capacity and 1.70 lost their entire visit to closing. Among the latter, 0.35 groups/day parked but reached the food queue too late. In all five scenarios the exterior parking queue was empty at 22:00 on all 60 days. The results table shows the exterior closing-loss count only when it occurs at least once. [Scenario KPIs and paired changes](results.md)
 
 Brackets give pointwise 95% percentile bootstrap intervals from 2,000 resamples of whole days. Each eligible day has equal weight. For comparisons, the analysis resamples the within-day change from baseline. A mean with no eligible groups is undefined. A constant sample produces a zero-width bootstrap interval, which can occur for a rare loss that never appears in the simulated days. The intervals quantify simulation variability under the stated inputs.
 

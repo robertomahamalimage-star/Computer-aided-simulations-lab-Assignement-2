@@ -4,9 +4,9 @@ from dataclasses import replace
 from random import Random
 from statistics import fmean, stdev
 
-from .__main__ import METRICS, mean_ci, paired_change, run_scenarios
+from .__main__ import METRICS, mean_ci, paired_change, reported_metrics, run_scenarios
 from .model import (
-    AREAS, FOOD_CLOSE, OBSERVATION, SHOP_CLOSE, STORES,
+    AREAS, ARRIVAL_PERIODS, FOOD_CLOSE, OBSERVATION, SHOP_CLOSE, STORES,
     Capacities, Choices, Stop, Visit, generate_day, simulate,
 )
 
@@ -111,7 +111,7 @@ class MallTests(unittest.TestCase):
         standard_error = stdev(full_fractions) / math.sqrt(len(full_fractions))
         self.assertAlmostEqual(fmean(full_fractions), expected, delta=5 * standard_error)
 
-    def test_scenarios_share_demand_and_report_every_metric(self):
+    def test_scenarios_share_demand_and_record_every_metric(self):
         results = run_scenarios(2, 27)
         for scenario in results.values():
             for day, baseline in zip(scenario, results["Baseline"], strict=True):
@@ -119,6 +119,17 @@ class MallTests(unittest.TestCase):
                 self.assertEqual(set(day), set(METRICS))
                 self.assertLessEqual(day["counter_blocked_pct"], day["order_util_pct"])
                 self.assertEqual(day["arrivals"], day["completed"] + day["parking_losses"] + day["closure_losses"])
+
+    def test_exterior_closing_losses_shown_if_observed_on_any_day(self):
+        metric = "exterior_closure_losses"
+        all_metrics = set(METRICS)
+        results = {
+            "Baseline": [{metric: 0}, {metric: 0}],
+            "More parking": [{metric: 0}, {metric: 0}],
+        }
+        self.assertEqual(set(reported_metrics(results)), all_metrics - {metric})
+        results["More parking"][1][metric] = 1
+        self.assertEqual(set(reported_metrics(results)), all_metrics)
 
     def test_checkouts_are_independent_and_browsing_overlaps(self):
         # Both groups in each store finish browsing together, even with one till.
@@ -238,6 +249,7 @@ class MallTests(unittest.TestCase):
                     self.assertEqual(result["order_wait_min"] is not None, dines)
 
     def test_evening_demand_and_group_sizes(self):
+        self.assertEqual(ARRIVAL_PERIODS[-2:], ((SHOP_CLOSE, 765, 30), (765, FOOD_CLOSE, 12)))
         rng = Random(31)
         counts = [0, 0]
         sizes = set()
@@ -248,7 +260,7 @@ class MallTests(unittest.TestCase):
                 if plan.arrival >= SHOP_CLOSE:
                     counts[plan.arrival >= 765] += 1
         self.assertEqual(sizes, {1, 2, 3, 4, 5})
-        for observed, expected in zip(counts, (40 * 0.75 * 30, 40 * 0.25 * 8)):
+        for observed, expected in zip(counts, (40 * 0.75 * 30, 40 * 0.25 * 12)):
             self.assertLessEqual(abs(observed - expected), 5 * math.sqrt(expected))
 
     def test_paired_intervals_resample_differences_by_day(self):

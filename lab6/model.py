@@ -15,7 +15,7 @@ OBSERVATION = 14 * 60     # 23:00
 HOURLY_RATES = (20, 30, 40, 35, 60, 90, 105, 75, 45, 55, 80, 60)
 ARRIVAL_PERIODS = (
     *((60 * i, 60 * (i + 1), rate) for i, rate in enumerate(HOURLY_RATES)),
-    (SHOP_CLOSE, 765, 30), (765, FOOD_CLOSE, 8),
+    (SHOP_CLOSE, 765, 30), (765, FOOD_CLOSE, 12),
 )
 STORES = ("retail", "shop_a", "shop_b")
 TABLES = ("small_tables", "large_tables")
