@@ -1,0 +1,330 @@
+% Compile from the repository root with latexmk -pdf labs_5_6_report.tex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{amsmath,amssymb,booktabs,tabularx,array,graphicx}
+\usepackage[font=small,labelfont=bf,labelsep=period,hypcap=false]{caption}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue]{hyperref}
+\hypersetup{pdftitle={Simulation Report -- Random Variates and a Commercial Complex},
+  pdfauthor={Roberto Fernando Mahamalimage},pdfsubject={Computer-Aided Simulations, Labs 5 and 6}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt minus 1pt}
+\setlength{\emergencystretch}{1em}
+\setcounter{tocdepth}{2}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\tri}{\operatorname{Tri}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\est}[3]{\raisebox{-0.30\height}{\shortstack{#1\\[-1pt]{\scriptsize[#2,\,#3]}}}}
+\newcommand{\reportfigure}[3]{%
+  \begin{center}\includegraphics[width=\linewidth]{#1}%
+  \captionof{figure}{#2}\label{#3}\end{center}}
+\title{\textbf{Simulation Report}\\[2pt]
+  \large Lab 5. Generating and Testing Random Variates\\
+  \large Lab 6. Modelling a Commercial and Entertainment Complex}
+\author{Roberto Fernando Mahamalimage\\
+  \textit{Politecnico di Torino}\\
+  Student ID: s360997\\
+  \href{mailto:s360997@studenti.polito.it}{\color{black}s360997@studenti.polito.it}}
+\date{December 2026}
+\begin{document}
+\maketitle
+\tableofcontents
+\clearpage
+
+\section{Lab 5. Generating random variates}
+The first experiment asks whether a sampler reproduces a target distribution and whether the order of its outputs is consistent with independence. The second uses a discrete-event model to ask which capacity changes reduce lost visits or waiting in a mall. In this first experiment the three routines turn successive uniform pseudorandom draws into a transformed normal, a random sum and an order statistic, respectively.
+
+\paragraph{Log-normal.} Let \(U_1,U_2\) be independent uniforms on \([0,1)\). A Box--Muller draw and an exponential transformation give
+\begin{equation}
+ Z=\sqrt{-2\log(1-U_1)}\cos(2\pi U_2),\qquad X=\exp(\mu+\sigma Z).
+ \label{eq:box}
+\end{equation}
+Here \(\mu\) and \(\sigma\geq0\) describe the logarithm of \(X\). Its mean is \(e^{\mu+\sigma^2/2}\) and its variance is \((e^{\sigma^2}-1)e^{2\mu+\sigma^2}\). At \(\sigma=0\) every draw is \(e^\mu\).
+
+\paragraph{Compound Poisson with exponential jumps.} Let \(N\sim\operatorname{Poisson}(\lambda)\) and let the independent jumps \(J_i\sim\operatorname{Exp}(\beta)\) have rate \(\beta>0\), independently of \(N\). The routine accumulates unit-rate exponential interarrival times up to time \(\lambda\), drawing a fresh jump \(J=-\log(1-U)/\beta\) for each arrival. Conditioning on \(N\) gives
+\begin{equation}
+ S=\sum_{i=1}^{N}J_i,\quad
+ \Prob(S=0)=e^{-\lambda},\quad
+ \E[S]=\frac{\lambda}{\beta},\quad \Var(S)=\frac{2\lambda}{\beta^2}.
+ \label{eq:compound}
+\end{equation}
+The empty sum accounts for the positive probability at zero. For \(\lambda=0\) the generator returns zero on every call.
+
+\paragraph{Beta\((2,2)\).} The routine takes the middle of three independent uniforms. The median is at most \(x\) when at least two of the three draws are at most \(x\). Thus, for \(0\leq x\leq1\),
+\begin{equation}
+ F(x)=3x^2(1-x)+x^3=3x^2-2x^3,\qquad f(x)=6x(1-x).
+ \label{eq:beta}
+\end{equation}
+Integration gives \(\E[X]=1/2\) and \(\Var(X)=1/20\).
+
+\begin{center}
+\captionof{table}{Moments from 5,000 draws per generator, in program order with seed 42. Sample variances use the \(n-1\) denominator.}\label{tab:moments}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+&\multicolumn{2}{c}{Mean}&\multicolumn{2}{c}{Variance}\\
+\cmidrule(lr){2-3}\cmidrule(l){4-5}
+Generator & Theory & Sample & Theory & Sample\\\midrule
+Log-normal \((0,1)\) & 1.6487 & 1.6458 & 4.6708 & 4.5014\\
+Compound Poisson \((\lambda=2,\ \beta=3)\) & 0.6667 & 0.6623 & 0.4444 & 0.4361\\
+Beta \((2,2)\) & 0.5000 & 0.5001 & 0.0500 & 0.0494\\\bottomrule
+\end{tabular}
+\end{center}
+The compound sum was zero on 666 draws (13.32\%), close to \(e^{-2}=13.53\%\). Its mean alone would obscure this feature of the distribution.
+
+\clearpage
+\section{Lab 5. Testing fit and independence}
+Both tests use the same 5,000 Beta draws and a 5\% level for each test. The first uses their sorted values. The second uses the order in which the generator produced them.
+
+\subsection{Goodness of fit}
+Under the null hypothesis the marginal cumulative distribution function (CDF) is \(F\) from equation~\eqref{eq:beta}. For ordered values \(x_{(i)}\), the two-sided Kolmogorov--Smirnov distance compares both sides of each jump of the empirical CDF \(F_n\). The Dvoretzky--Kiefer--Wolfowitz bound gives a conservative finite-sample cutoff for independent draws.\footnote{P. Massart, \emph{The Tight Constant in the Dvoretzky--Kiefer--Wolfowitz Inequality}, Annals of Probability 18 (1990), 1269--1283.}
+\begin{align}
+ D_n&=\sup_x |F_n(x)-F(x)|
+ =\max_{1\leq i\leq n}\max\!\left\{\frac{i}{n}-F(x_{(i)}),\
+                  F(x_{(i)})-\frac{i-1}{n}\right\},\notag\\
+ \Prob(D_n>\varepsilon)&\leq 2e^{-2n\varepsilon^2},\qquad
+ c_\alpha=\sqrt{\frac{\log(2/\alpha)}{2n}}.\label{eq:dkw}
+\end{align}
+The observed \(D_n=0.01058\) is below \(c_{0.05}=0.01921\), so the test fails to reject the target CDF.
+
+\subsection{Independence of consecutive draws}
+Set \(L_i=\ind\{X_i\geq 0.5\}\). A run is a maximal sequence of equal labels. Under independent draws, conditional on the observed counts \(n_0=2528\) and \(n_1=2472\), the label order is exchangeable. With \(B=999\) random shuffles, the test uses
+\begin{align}
+ R &=1+\sum_{i=2}^{n}\ind\{L_i\ne L_{i-1}\},\qquad m_R=1+2n_0n_1/n,\notag\\
+ p_{\mathrm{MC}}&=\frac{1+\sum_{b=1}^{B}\ind\{|R_b-m_R|\geq |R-m_R|\}}{B+1}.
+ \label{eq:runs}
+\end{align}
+There were 2,497 runs, against a conditional expectation of 2,500.69. The two-sided \(p=0.922\) gives no evidence of clustering or alternation across the median. Dependence confined within either half of the distribution could escape this test. As a control, sorting draws preserves their empirical CDF and produces just two runs whenever both labels occur.
+
+\reportfigure{report_assets/beta-validation.pdf}{Beta diagnostics for the tested sample. The dashed lines mark the DKW limits. The histogram shows run counts under the 999 shuffles, and the vertical line marks the count in generation order.}{fig:beta}
+
+\clearpage
+\section{Lab 6. The mall and its operating day}
+A simulated Saturday starts with an empty mall at 09:00. The moving entity is one vehicle carrying a group of one to five people, each size equally likely. The group parks once, browses and pays together, and occupies one table if it dines. Queues and waiting times count one group per service. The stall stays occupied until the group finishes paying at an exit gate.
+
+\subsection{Vehicle demand and admission cutoffs}
+External vehicle arrivals follow a piecewise-constant Poisson process. If \(\lambda_h\) is the vehicle rate per hour in interval \(I_h\) and \(|I_h|\) is measured in hours, then
+\begin{equation}
+ N(I_h)\sim\operatorname{Poisson}(\lambda_h |I_h|),\qquad
+ \E[N_{\mathrm{day}}]=\sum_h\lambda_h |I_h|=720.5 .
+ \label{eq:arrivals}
+\end{equation}
+Counts in disjoint intervals are independent. In minutes, an interarrival within a positive-rate interval is exponential with rate \(\lambda_h/60\). The generator restarts the clock at each boundary. The hourly rates starting at 09:00 are \(20,30,40,35,60,90,105,75,45,55,80,60\). From 21:00 all new vehicles come for dinner. At 30/hour until 21:45 and 12/hour until 22:00, expected evening demand is \(30(0.75)+12(0.25)=25.5\) groups. Three of these are expected in the final quarter hour.
+
+\reportfigure{lab6/arrival-rates.png}{Configured vehicle arrival rates. The peak is 105 vehicles/hour from 15:00 to 16:00. The evening detail shows the two dinner rates and the cutoff for new vehicles.}{fig:demand}
+
+Stores admit groups reaching the door strictly before 21:00. A group already browsing can finish shopping and use the checkout after closing. The food court admits groups that reach its ordering queue strictly before 22:00. At 21:59 a group in that queue can stay until served. A group that parks at 21:58 and walks for three minutes arrives too late and proceeds to exit payment.
+
+At 22:00 any group still in the exterior parking queue leaves and counts as a closing loss. New vehicle arrivals stop. The observation of occupancies ends at 23:00, but the scheduler follows every admitted group through departure. This gives a full sojourn even for a meal or exit payment that finishes after 23:00.
+
+\clearpage
+\subsection{Visitor routes and physical resources}
+The concourse distributes groups among the supermarket, two specialty shops and the food court. Before 21:00, conditional on shopping first, the supermarket is chosen with probability \(40/75\). The remainder choose the gallery, with either shop equally likely first. A gallery itinerary includes the other shop with probability 0.65. Taking it also requires an open shop and a decision to continue shopping. A group can therefore visit A, visit B, dine, and then leave.
+
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,>=Stealth,thick,
+ station/.style={draw=black!55,rounded corners=2pt,fill=black!3,align=center,
+    minimum height=8mm,text width=2.65cm,font=\small},
+ food/.style={station,draw=teal!70!black,fill=teal!6}]
+ \node[station] (lot) at (0,0) {Parking\\exterior FIFO};
+ \node[station,text width=1.65cm] (hub) at (2.9,0) {Concourse};
+ \node[station,text width=3.45cm] (shop) at (6.6,0.9) {Supermarket or gallery\\browse and check out};
+ \node[food,text width=3.45cm] (order) at (6.6,-1.05) {Food queue\\order and prepare};
+ \node[food] (seat) at (11,-1.05) {Compatible table\\dine};
+ \node[station] (exit) at (11,0.9) {Payment gate\\release stall};
+ \draw[->] (lot)--(hub);
+ \draw[->] (hub.east)--(shop.west);
+ \draw[->] (hub.east)--(order.west);
+ \draw[->] (shop)--(exit);
+ \draw[->] (shop)--(order);
+ \draw[->] (order)--(seat);
+ \draw[->] (seat)--(exit);
+\end{tikzpicture}
+\captionof{figure}{Admitted paths through the mall. The shopping stage can include a second gallery checkout. A group refused at a closed destination can proceed to the gate.}\label{fig:routes}
+\end{center}
+
+\begin{center}
+\captionof{table}{Baseline resources. Each duration tuple is triangular in minutes, in the order (minimum, mode, maximum).}\label{tab:capacities}
+\small
+\begin{tabularx}{\linewidth}{@{}l Y Y@{}}\toprule
+Stage & Capacity or discipline & Duration or release rule\\\midrule
+Parking & 72 stalls and 12 exterior waiting places & Full stall and waiting areas cause an immediate loss.\\
+Walking & Unrestricted & \(\tri(1,2,5)\) before each store, ordering queue or gate.\\
+Supermarket & Unlimited browsing, 3 cashiers, one FIFO & Browse \(\tri(15,25,45)\), pay \(\tri(1,3,6)\).\\
+Gallery shops A and B & Unlimited browsing, 1 cashier and one FIFO per shop & Browse \(\tri(10,18,32)\), pay \(\tri(1,2,4)\).\\
+Food ordering & 4 counters, one FIFO & Preparation \(\tri(2,4,7)\). The group holds its counter until seated.\\
+Dining & 12 tables for sizes 1--3, 8 for sizes 4--5 & One group per table. Meal \(\tri(14,24,37)\), mean 25 min from seating.\\
+Exit & 2 payment gates, one FIFO & Payment \(\tri(0.4,0.8,1.8)\).\\\bottomrule
+\end{tabularx}
+\end{center}
+If the lot is full, an arriving vehicle joins the exterior FIFO while a waiting place is available. The next stall release admits the oldest waiting vehicle before 22:00. Dining choices use the clock when a stall is obtained or a checkout finishes (Table~\ref{tab:routing}). A shopper paying at 13:10 uses the lunchtime probability even if the shop visit began before 13:00.
+
+\begin{center}
+\captionof{table}{Dining probabilities while the respective routes are open. Everyone newly parked from 21:00 heads for dinner. Shoppers can choose a meal after 21:00 using the off-peak probabilities until the food queue closes.}\label{tab:routing}
+\small
+\begin{tabular}{@{}lcc@{}}\toprule
+Decision time & Off-peak & 13:00--15:00 and 19:00--21:00\\\midrule
+Upon parking, while shops are open & 15\% & 40\%\\
+After paying at the first store & 10\% & 35\%\\
+After paying at the second gallery shop & 30\% & 60\%\\\bottomrule
+\end{tabular}
+\end{center}
+
+\clearpage
+\section{Event scheduling and verification}
+\subsection{State and the future event set}
+A \texttt{Visit} is a group's immutable plan. It stores its arrival time, size, potential \texttt{Stop} records, meal duration and uniform draws for later choices. Each stop supplies a walk, an activity and, for stores, a payment duration. A mutable group record holds the current stop, last queue-entry time, purchase count and meal outcome. Keeping potential durations in the plan lets capacity scenarios replay the same groups even when congestion changes their routes.
+
+Each resource stores its capacity, number in use, FIFO queue (a Python \texttt{deque}), service-start count and accumulated wait, busy and full times. A finished order waiting for a seat enters the FIFO for its own table class and still occupies its ordering counter. At a compatible table release, the oldest group in that class is seated, its counter becomes available, and the next group in the food queue can start service at that instant.
+
+The future event set (FES) is a min-heap. It initially contains the day's external arrivals. Each entry holds \((t,\text{external flag},\text{sequence},\text{handler},\text{group})\). The scheduler removes the minimum, integrates the previous state up to \(t\), and calls the handler, which can schedule a walk completion, end of browsing, payment, preparation or meal. Internal events have priority over external arrivals at the same time. An increasing sequence number resolves remaining ties. Heap insertion and removal each cost \(O(\log M)\) for \(M\) pending events. When the clock crosses 22:00 the scheduler clears the exterior queue before an exactly simultaneous stall release.
+
+\subsection{Checks on the event logic}
+A hand-worked case isolates blocking. Three groups arrive together at minute zero, with one counter and one small table. Each order takes one minute and each meal takes five. Table~\ref{tab:trace} follows the events that determine counter and table occupancy.
+
+\begin{center}
+\captionof{table}{Trace of three single-person groups. In the first ten minutes the table is busy for nine minutes. The counter is blocked for four minutes from 2 to 6 and for three more from 7 to 10.}\label{tab:trace}
+\small
+\begin{tabularx}{\linewidth}{@{}r l Y@{}}\toprule
+Minute & Event & Effect on the queue or next scheduled event\\\midrule
+1 & First order ready & Group 1 takes the table. Group 2 starts ordering.\\
+2 & Second order ready & Group 2 holds the counter. Group 3 stays in the order queue.\\
+6 & Group 1 finishes eating & Group 2 is seated. Group 3 starts ordering.\\
+7 & Third order ready & Group 3 holds the counter until a table is released.\\
+11 & Group 2 finishes eating & Group 3 is seated and the counter becomes free.\\\bottomrule
+\end{tabularx}
+\end{center}
+The regression test checks both time totals. A separate test frees a small table while a larger group waits and confirms that the first compatible small group takes it.
+
+Other checks force arrivals onto the store and food cutoffs, a simultaneous stall release at 22:00 and a visit extending beyond 23:00. An uncongested route must take exactly the sum of its sampled durations. At the end of each run all queues must drain, every parked group must leave via a gate, and every order must lead to exactly one seating. Section~\ref{sec:markov} gives an analytical check on a restricted one-stall system.
+
+\clearpage
+\section{Performance measures and experimental design}
+For a simulated day, let \(A\) count external arrivals, \(C\) completed visits, \(L_p\) immediate parking losses, and \(L_c\) groups whose entire visit was lost to closing. A completed visit includes at least one purchase or meal in the generated model. One group can be refused at a second shop after a successful purchase. This counts as a refused store entry and a completed visit. The accounting identity and daily loss percentage are
+\begin{equation}
+ A=C+L_p+L_c,\qquad P_{\mathrm{loss}}=100(L_p+L_c)/A.
+ \label{eq:loss}
+\end{equation}
+For a station \(r\), let \(a_{ir}\) denote queue entry and \(s_{ir}\) service start for one of the \(n_r\) groups served. Let \(u_i,d_i\) be vehicle arrival and gate completion for each of the \(n_p\) groups that parked. Mean queue wait and sojourn are
+\begin{equation}
+ \bar W_r=\frac{1}{n_r}\sum_i(s_{ir}-a_{ir}),\qquad
+ \bar T=\frac{1}{n_p}\sum_i(d_i-u_i).
+ \label{eq:wait}
+\end{equation}
+An immediate service contributes zero. The exit-gate wait excludes payment. Table waiting starts at order completion and ends at seating. Store closing refusals are divided by attempted entries to that store. Food closing refusals are divided by attempts at the ordering queue.
+
+Let \(H=840\) minutes, \(c_r\) be installed capacity, \(b_r(t)\) occupied units and \(B(t)\) the number of counters held by finished orders. Daily percentages of utilization, saturation and installed counter time blocked are
+\begin{align}
+ U_r&=\frac{100}{Hc_r}\int_0^H b_r(t)\,dt,&
+ S_r&=\frac{100}{H}\int_0^H\ind\{b_r(t)=c_r\}\,dt,\notag\\
+ B_{\mathrm{time}}&=\frac{100}{Hc_{\mathrm{order}}}\int_0^H B(t)\,dt,&
+ B_{\mathrm{orders}}&=100\,\frac{\#\{\text{orders waiting for a compatible table}\}}
+                                  {\#\{\text{completed orders}\}}.\label{eq:busy}
+\end{align}
+Joint dining saturation requires both table classes to be full. A parking-arrival saturation frequency conditions on a vehicle arriving, giving more weight to busy hours than the clock-time measure. Counter utilization includes both preparation and blocking. The integrals are exact sums of the previous occupancy times the elapsed time between events, clipped to the observation window.
+
+\paragraph{Replications and uncertainty.} Each of 60 independent days (seed 2026) is replayed under all five capacities. The baseline uses Table~\ref{tab:capacities}. Each alternative changes one resource type. For daily KPI \(Y_{ds}\) on day \(d\) in scenario \(s\), the estimators for a level and a paired change are
+\begin{equation}
+ \widehat\theta_s=\frac{1}{D}\sum_dY_{ds},\qquad
+ \widehat\Delta_s=\frac{1}{D}\sum_d(Y_{ds}-Y_{d0}),\qquad D=60 .
+ \label{eq:paired}
+\end{equation}
+For each estimate, 2,000 bootstrap samples of whole days give pointwise 95\% intervals from the 2.5th and 97.5th percentiles. Paired comparisons resample within-day differences. An undefined denominator excludes that day from the corresponding estimate. These intervals describe Monte Carlo uncertainty for the specified model inputs.
+
+\clearpage
+\section{Results from the five capacity scenarios}
+\subsection{Access, losses and time in the mall}
+Each configuration received the same 721.63 arriving groups per day on average, with a 95\% interval of [714.98, 728.12]. Table~\ref{tab:outcomes} shows three distinct objectives. Extra parking lets the largest number of groups complete a visit. Extra tables give the shortest mean time from arrival to exit.
+
+\begin{center}
+\captionof{table}{Scenario means with pointwise 95\% day-bootstrap intervals. Sojourn includes waiting outside for all groups that eventually park.}\label{tab:outcomes}
+\small\renewcommand{\arraystretch}{1.13}
+\begin{tabularx}{\linewidth}{@{}Yccc@{}}\toprule
+Scenario & Completed groups/day & Losses (\%) & Sojourn (min)\\\midrule
+Baseline & \est{695.67}{690.63}{700.85} & \est{3.55}{2.94}{4.16} & \est{52.44}{51.79}{53.10}\\
+108 parking stalls & \est{719.12}{712.92}{725.37} & \est{0.34}{0.24}{0.47} & \est{53.02}{52.25}{53.82}\\
+6 food counters & \est{700.48}{695.53}{705.55} & \est{2.89}{2.36}{3.42} & \est{50.96}{50.38}{51.55}\\
+24 tables (14 small, 10 large) & \est{704.50}{699.47}{709.63} & \est{2.34}{1.88}{2.78} & \est{49.82}{49.35}{50.26}\\
+2 cashiers per gallery shop & \est{698.65}{693.80}{703.88} & \est{3.14}{2.55}{3.72} & \est{50.65}{50.04}{51.30}\\\bottomrule
+\end{tabularx}
+\end{center}
+
+\reportfigure{lab6/scenario-comparison.png}{Mean visit duration, unserved share of arrivals and wait before ordering. The scenarios replay the same 60 days. Each marker and interval refers to its own scenario.}{fig:scenarios}
+
+At baseline the lot was full for 16.47\% of the observation window, but 27.16\% of arriving groups found it full. Demand peaks put more arrivals into intervals with scarce parking. The exterior queue absorbed some of that demand. An average of 24.27 groups/day found both the lot and its waiting area full, and another 1.70 groups/day lost their whole visit to closing. Among the latter, 0.35/day [0.22, 0.48] parked and reached the food queue too late. In the baseline the mean gate queue was 0.21 minutes.
+
+Adding 36 stalls reduced the loss share by 3.20 percentage points [2.65, 3.75] in paired comparisons. More groups then reached the food court. Their order-queue wait grew by 1.50 minutes [1.09, 1.94], and the mean sojourn across parked groups rose by 0.59 minutes [0.34, 0.85]. The sojourn averages describe the groups admitted under each policy, whose composition can change when more stalls are available.
+
+\clearpage
+\subsection{The dining bottleneck and gallery checkouts}
+At baseline all 20 tables were simultaneously occupied for 3.61\% of observation time. For a party of five, an empty small table is unusable. Large tables were full for 19.28\% of the day and small tables for 15.53\%. Groups of four or five held their ordering counter for an average of 1.26 minutes after preparation. For groups of one to three, the corresponding wait was 0.66 minutes. Figure~\ref{fig:blocking} shows how often a prepared group had to wait and how much installed counter time these waits consumed.
+
+\reportfigure{lab6/food-court-blocking.png}{Blocking after food preparation. The left denominator is completed orders. The right denominator is installed counter-minutes between 09:00 and 23:00. An order can be blocked while a table of the other size is free.}{fig:blocking}
+
+\paragraph{Six ordering counters.} The mean pre-order wait fell from 8.37 to 4.35 minutes, a paired reduction of 4.01 minutes [3.69, 4.32]. Prepared orders reached seating faster and 34.36\% had to wait there, compared with 23.92\% at baseline. Holding a counter after preparation increased by 1.02 minutes [0.94, 1.10] per dining group. Increasing preparation capacity shifted part of the wait downstream.
+
+\paragraph{Four extra tables.} Two more tables in each class reduced the share of orders blocked to 11.67\%. The fraction of installed counter time held by finished orders fell from 9.07\% to 3.14\%. Counters released sooner could start the next order even though their number stayed at four. The order-queue wait fell by 4.84 minutes [4.30, 5.37], and the mean sojourn fell by 2.62 minutes [2.32, 2.93].
+
+\paragraph{Two cashiers per gallery shop.} At baseline the checkout waits were 3.23 minutes per paying group in A and 3.43 in B. Adding one cashier to each shop brought both waits to 0.19 minutes. The paired reductions were 3.04 minutes [2.71, 3.37] and 3.24 minutes [2.75, 3.76]. The supermarket kept its three cashiers, with waits of 0.34 minutes at baseline and 0.36 under this change. The food order-queue change was \(-0.11\) minutes [\(-0.34,0.11\)], an interval spanning zero.
+
+The four expansions address different queues. For this demand profile, tables produced the largest reduction in mean visit duration, whereas parking recovered the most visits. The comparison measures operating performance. Costs, willingness to abandon an internal queue and service times measured in an actual mall would be needed for an investment decision.
+
+\clearpage
+\section{When a continuous-time Markov chain is sufficient}\label{sec:markov}
+\subsection{An idealized state and its transition rates}
+For a time-homogeneous CTMC the conditional law of the future depends on the present state \(X(t)\). For reachable states \(x,y\) with \(y\ne x\) and a small \(h>0\),
+\begin{equation}
+ \Prob\{X(t+h)=y\mid X(t)=x,\ \text{past}\}
+     =q_{xy}h+o(h),\qquad q_{xx}=-\sum_{y\ne x}q_{xy}.
+ \label{eq:ctmc}
+\end{equation}
+One reduction assumes a constant-rate Poisson vehicle stream, time-independent admission and routing, and independent exponential browsing, service and meal times. A walk is instantaneous or an explicit exponential travel phase. Table compatibility, fixed capacities, FIFO queues and parking throughout the visit can all be retained. Arriving group size is an independent mark. Groups choose their next station using fixed probabilities conditional on their recorded class and phase.
+
+A sufficient state must say where each admitted group is, its table class and its current shopping phase. It includes the order of class or phase labels in FIFO queues when that order affects the next event. In the food court it distinguishes counters preparing orders from counters held by finished groups of each size. It also tracks occupied tables by class and held stalls. With bounded parking and a bounded exterior queue the number of groups on site is bounded. Finitely many phases and classes then permit a finite, though potentially large, state description.
+
+For example, arrivals of class \(g\) have rate \(\lambda p_g\). If \(a_k\) cashiers are serving groups with the same onward routing probability \(p_{kj}\), completions taking route \(j\) have rate \(a_k\mu_k p_{kj}\). With \(a_f\) counters preparing food and \(d_g\) tables of class \(g\) occupied, the rates of order completion and class-\(g\) meal completion are \(a_f\mu_f\) and \(d_g\mu_g\). A finished order finding its class full transfers its counter into the blocked state. A meal completion can seat the oldest compatible waiting group, free its counter and start the next order in a single transition. If \(q_x=-q_{xx}>0\), the time to the next state change is exponential with rate \(q_x\), and its destination is \(y\) with probability \(q_{xy}/q_x\).
+
+\paragraph{A solvable verification case.} The tests also reduce the simulator to one stall, no waiting space, exponential arrivals and exponential gate payment. If \(p_1(t)\) is the probability that the stall is occupied from an empty start, \(p'_1=\lambda(1-p_1)-\mu p_1\). With \(q=\lambda+\mu\), the expected fraction occupied over a finite horizon \(T\) is
+\begin{equation}
+ \frac1T\int_0^T p_1(t)\,dt
+ =\frac{\lambda}{q}\left(1-\frac{1-e^{-qT}}{qT}\right).
+ \label{eq:benchmark}
+\end{equation}
+For \(\lambda=0.4\), \(\mu=0.6\) per minute and \(T=60\) minutes, the benchmark is 0.3933. Across 240 runs at seed 129 the mean was 0.3886 with an estimated standard error of 0.0062. The difference is less than one standard error.
+
+\clearpage
+\subsection{Which assumptions fail on a Saturday?}
+\paragraph{Elapsed time carries information.} For a service time \(S\) of age \(a\), the probability that it lasts at least another \(s\) minutes, conditional on still being in progress, is
+\begin{equation}
+ \Prob(S>a+s\mid S>a)=\frac{\overline F_S(a+s)}{\overline F_S(a)}.
+ \label{eq:residual}
+\end{equation}
+For an exponential law this is \(e^{-\mu s}\), independent of age. Consider two occupied tables in separate copies of the simulated mall. A meal that started one minute ago can last another ten minutes. A meal already 30 minutes old must finish within seven because the model caps meals at 37 minutes. The same occupancy now implies different release probabilities. Recording continuous ages or scheduled completion times restores predictive information. A model with continuously advancing ages is more general than a countable-state pure-jump CTMC. A finite set of exponential phases could approximate these durations.
+
+\paragraph{The path changes the next decision.} During a dining peak a group finishing its first shop chooses a meal with probability 0.35, while one finishing the second chooses it with probability 0.60. These groups face different distributions of remaining visit time even when their payment durations are identical. Equal checkout occupancies therefore need not yield equal flows to the food court. Storing the shopping phase and group class restores this part of the state. If decisions depended on an entire personal visit history, further information about that history would be needed.
+
+\paragraph{Demand and closing depend on civil time.} Identical mall occupancies at 15:10 and 21:50 face vehicle rates of 105/hour and 12/hour, along with different admission rules. A time-inhomogeneous Markov model could use rates \(Q(t)\) under exponential durations, with a scheduled update at 22:00 for the exterior queue. Including clock time also makes the evolution depend on the clock recorded in the state. A single time-homogeneous generator on occupancies cannot encode these changes. Starting at opening and draining a finite cohort makes the transient day the quantity of interest.
+
+\paragraph{Blocking hides service status and couples stations.} Four occupied food counters could all be preparing food, with aggregate completion rate \(4\mu_f\), or all could be waiting for tables, with preparation-completion rate zero. An occupancy-only chain merges these states. An augmented CTMC can represent physical blocking under the idealized clocks, but the hold on the upstream resource makes its capacity depend on downstream seating. Holding a parking stall across every stage introduces a second dependency. The usual independent-node, product-form Jackson-network calculation does not apply to this system.
+
+By keeping the time of day, scheduled service completions, table class and route history, the event simulator can estimate how queues build and drain through a Saturday. The model uses illustrative demand, group composition and service durations. Its confidence intervals describe repeated simulated Saturdays under those assumptions.
+
+\clearpage
+\appendix
+\section{Complete scenario estimates}\label{sec:appendix}
+Each cell gives a daily mean and its pointwise 95\% bootstrap interval. \emph{Parking} uses 108 stalls, \emph{Counters} uses six ordering counters, \emph{Tables} uses 14 small and ten large tables, and \emph{Gallery} uses two checkouts at each gallery shop. Other capacities follow Table~\ref{tab:capacities}.
+\input{report_assets/scenario-estimates}
+
+\paragraph{Reproducing the report.} Run the commands below from the repository root with Python 3.10 or later. Figure generation uses Matplotlib and the Lab~5 figure also uses NumPy. The experiments and statistical tests use Python's standard library. \href{https://github.com/robertomahamalimage-star/Computer-aided-simulations-lab-Assignement-2}{Laboratory source code and scenario results}.
+\begin{verbatim}
+python3 -B lab5.py --samples 5000 --seed 42
+python3 -B -m report_assets.plot_lab5
+python3 -B -m lab6 --days 60 --seed 2026 --plot-dir lab6
+python3 -B -m unittest discover
+latexmk -pdf labs_5_6_report.tex
+\end{verbatim}
+\end{document}

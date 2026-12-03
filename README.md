@@ -33,3 +33,7 @@ The regression suite checks generator moments, parameter boundaries, and the com
 The mall simulation follows groups of one to five from parking through shopping, checkout, dining and exit. It measures closing refusals and queue waits from a 09:00 opening, with occupancy observed through 23:00. Five scenarios compare the baseline with extra parking stalls, food ordering counters, dining tables or gallery shop checkouts. [Model, results, and run instructions](lab6/README.md)
 
 The Lab 7 second report explains the future event set and compares how each expansion affects admissions and waiting times. [Read the second report](second_report_lab7.md)
+
+## Combined report for Labs 5 and 6
+
+The English report includes the random variate derivations and tests, the mall simulator and its Markovian limits, and estimates with confidence intervals for all five capacity scenarios. Compile it from the repository root with `latexmk -pdf labs_5_6_report.tex` or import the source bundle into Overleaf. [Report (PDF)](labs_5_6_report.pdf) · [LaTeX project with figures (ZIP)](labs_5_6_latex.zip) · [Main source file](labs_5_6_report.tex)
