@@ -37,3 +37,5 @@ The Lab 7 second report explains the future event set and compares how each expa
 ## Combined report for Labs 5 and 6
 
 The English report includes the random variate derivations and tests, the mall simulator and its Markovian limits, and estimates with confidence intervals for all five capacity scenarios. Compile it from the repository root with `latexmk -pdf labs_5_6_report.tex` or import the source bundle into Overleaf. [Report (PDF)](labs_5_6_report.pdf) · [LaTeX project with figures (ZIP)](labs_5_6_latex.zip) · [Main source file](labs_5_6_report.tex)
+
+To reproduce the experiments, extract the eight Python files and follow the commands in the included README.txt. [Python code, tests and figure scripts (ZIP)](labs_5_6_python.zip)
